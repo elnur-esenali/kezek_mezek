@@ -110,8 +110,10 @@ async function ensureSessions(db, assignmentId, subjectId, defenseWeekStart) {
     for (const date of datesForRule(rule, weekStart, 7)) {
       statements.push(db.prepare(`INSERT OR IGNORE INTO defense_sessions
         (assignment_id, session_date, start_time, end_time, room, schedule_rule_id)
-        VALUES (?, ?, ?, ?, ?, ?)`)
-        .bind(assignmentId, date, rule.start_time, rule.end_time, rule.room, rule.id));
+        SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+          SELECT 1 FROM excluded_defense_days WHERE assignment_id = ? AND session_date = ? AND start_time = ?
+        )`)
+        .bind(assignmentId, date, rule.start_time, rule.end_time, rule.room, rule.id, assignmentId, date, rule.start_time));
     }
   }
   if (statements.length) await db.batch(statements);
@@ -418,9 +420,9 @@ async function adminApi(request, db, path) {
     const assignmentId = Number(assignmentDays[1]);
     const assignment = await db.prepare('SELECT id FROM assignments WHERE id = ?').bind(assignmentId).first();
     if (!assignment) throw new HttpError(404, 'Assignment not found.');
-    const days = await db.prepare(`SELECT id, session_date, start_time, end_time, room,
+    const days = await db.prepare(`SELECT id, session_date, start_time, end_time, room, is_additional,
       (SELECT COUNT(*) FROM queue_entries q WHERE q.session_id = ds.id) AS taken
-      FROM defense_sessions ds WHERE assignment_id = ? AND is_additional = 1
+      FROM defense_sessions ds WHERE assignment_id = ?
       ORDER BY session_date, start_time`).bind(assignmentId).all();
     return reply({ days: days.results });
   }
@@ -463,6 +465,21 @@ async function adminApi(request, db, path) {
     }
     const requestedDays = data.additional_days === undefined ? null : additionalDaysValue(data.additional_days);
     const dayStatements = [];
+    if (data.removed_scheduled_days !== undefined) {
+      if (!Array.isArray(data.removed_scheduled_days) || data.removed_scheduled_days.length > 80) {
+        throw new HttpError(400, 'Invalid scheduled defense days.');
+      }
+      for (const id of new Set(data.removed_scheduled_days.map(value => int(value, 'defense day')))) {
+        const day = await db.prepare(`SELECT * FROM defense_sessions
+          WHERE id = ? AND assignment_id = ? AND is_additional = 0`).bind(id, assignmentId).first();
+        if (!day) throw new HttpError(400, 'Invalid scheduled defense day. Reopen the assignment.');
+        const booked = await db.prepare('SELECT 1 FROM queue_entries WHERE session_id = ? LIMIT 1').bind(id).first();
+        if (booked) throw new HttpError(409, 'Move or remove booked spots before deleting this defense day.');
+        dayStatements.push(db.prepare(`INSERT OR IGNORE INTO excluded_defense_days
+          (assignment_id, session_date, start_time) VALUES (?, ?, ?)`).bind(assignmentId, day.session_date, day.start_time));
+        dayStatements.push(db.prepare('DELETE FROM defense_sessions WHERE id = ? AND assignment_id = ?').bind(id, assignmentId));
+      }
+    }
     if (requestedDays) {
       const existingResult = await db.prepare('SELECT * FROM defense_sessions WHERE assignment_id = ? AND is_additional = 1')
         .bind(assignmentId).all();
@@ -594,6 +611,9 @@ export default {
       return env.ASSETS.fetch(request);
     } catch (error) {
       if (error instanceof HttpError) return reply({ error: error.message }, error.status);
+      if (/Move or remove booked spots before deleting this defense day/i.test(String(error))) {
+        return reply({ error: 'Move or remove booked spots before deleting this defense day.' }, 409);
+      }
       console.error('Request failed', error);
       if (/UNIQUE constraint failed/i.test(String(error))) return reply({ error: 'This item already exists.' }, 409);
       if (/FOREIGN KEY constraint failed/i.test(String(error))) return reply({ error: 'Referenced item does not exist.' }, 400);

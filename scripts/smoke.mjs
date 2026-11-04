@@ -56,7 +56,8 @@ const added = extraSessions.find(item => item.session_date === extraDay.session_
 assert.ok(added, 'The extra date appears on the assignment page');
 assert.equal(added.room, 'Extra room');
 const savedDays = await get(`/api/admin/assignments/${created.id}/days`, 1001);
-assert.equal(savedDays.days[0].id, added.id);
+assert.equal(savedDays.days.find(day => day.is_additional).id, added.id);
+assert.equal(savedDays.days.filter(day => !day.is_additional).length, 2);
 assert.equal((await request(`/api/admin/assignments/${created.id}/days`, 1002)).status, 403);
 await change(`/api/sessions/${added.id}/claim`, 1003, 'POST', { position: 1 });
 await change(`/api/admin/assignments/${created.id}`, 1001, 'PUT', {
@@ -132,4 +133,40 @@ assert.equal((await request(`/api/assignments/${oldAssignment.id}`, 1002)).statu
 assert.equal((await request(`/api/sessions/${pastMonday.id}`, 1002)).status, 404);
 assert.ok(!(await get(`/api/subjects/${os.id}`, 1002)).assignments.some(item => item.id === oldAssignment.id));
 
-console.log('Smoke checks passed: profile, timetable, extra defense day, booked-day protection, assignment deletion, one spot per assignment, seat conflict, admin move, Lighthouse approval and import.');
+const cancelled = await change('/api/admin/assignments', 1001, 'POST', {
+  subject_id: os.id, title: `Holiday ${stamp}`, defense_week_start: '2026-10-05'
+});
+const holidayDays = (await get(`/api/assignments/${cancelled.id}`, 1001)).sessions;
+const holidayMonday = holidayDays.find(day => day.session_date === '2026-10-05');
+const holidayTuesday = holidayDays.find(day => day.session_date === '2026-10-06');
+const holidayEdit = { subject_id: os.id, title: `Holiday ${stamp}`, defense_week_start: '2026-10-05' };
+const cancelMonday = { ...holidayEdit, removed_scheduled_days: [holidayMonday.id] };
+assert.equal((await request(`/api/admin/assignments/${cancelled.id}`, 1002, 'PUT', cancelMonday)).status, 403);
+assert.equal((await request(`/api/admin/assignments/${cancelled.id}`, 1001, 'PUT', {
+  ...holidayEdit, removed_scheduled_days: [monday.id]
+})).status, 400, 'Cannot remove another assignment day');
+await change(`/api/sessions/${holidayMonday.id}/claim`, 1003, 'POST', { position: 1 });
+assert.equal((await request(`/api/admin/assignments/${cancelled.id}`, 1001, 'PUT', cancelMonday)).status, 409,
+  'A scheduled date with bookings cannot be removed');
+await change(`/api/sessions/${holidayMonday.id}/claim`, 1003, 'DELETE');
+await change(`/api/admin/assignments/${cancelled.id}`, 1001, 'PUT', cancelMonday);
+assert.equal((await request(`/api/sessions/${holidayMonday.id}`, 1002)).status, 404);
+for (let i = 0; i < 2; i++) {
+  const remaining = (await get(`/api/assignments/${cancelled.id}`, 1002)).sessions;
+  assert.deepEqual(remaining.map(day => day.id), [holidayTuesday.id], 'Cancelled day stays removed after reopening');
+}
+await change(`/api/admin/assignments/${cancelled.id}`, 1001, 'PUT', holidayEdit);
+assert.equal((await get(`/api/assignments/${cancelled.id}`, 1002)).sessions.length, 1,
+  'Saving assignment does not recreate cancelled date');
+assert.ok((await get(`/api/assignments/${created.id}`, 1002)).sessions.some(day => day.session_date === '2026-10-05'),
+  'Other assignments keep their scheduled date');
+await change(`/api/admin/assignments/${cancelled.id}`, 1001, 'PUT', {
+  ...holidayEdit, removed_scheduled_days: [holidayTuesday.id]
+});
+assert.equal((await get(`/api/assignments/${cancelled.id}`, 1002)).sessions.length, 0,
+  'An admin may cancel all scheduled dates');
+await change(`/api/admin/assignments/${cancelled.id}`, 1001, 'PUT', { ...holidayEdit, additional_days: [extraDay] });
+assert.equal((await get(`/api/assignments/${cancelled.id}`, 1002)).sessions[0].is_additional, 1,
+  'Extra dates can still be added after cancelling the timetable dates');
+
+console.log('Smoke checks passed: profile, timetable, extra defense day, scheduled day cancellation and persistence, booked-day protection, assignment deletion, one spot per assignment, seat conflict, admin move, Lighthouse approval and import.');

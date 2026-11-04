@@ -191,6 +191,15 @@ function extraDayRow(day = {}) {
   </div>`;
 }
 
+function scheduledDayRow(day) {
+  const locked = Number(day.taken) > 0;
+  return `<div class="extra-day" data-scheduled-day data-id="${day.id}">
+    <div class="extra-day-head"><strong>${escape(prettyDate(day.session_date, { weekday: 'short', month: 'short', day: 'numeric' }))}</strong><button class="text-link" type="button" data-action="remove-scheduled-day" ${locked ? 'disabled' : ''}>Remove</button></div>
+    <p>${escape(day.start_time)}–${escape(day.end_time)} · ${escape(day.room || 'No room')}</p>
+    ${locked ? `<p class="muted">${day.taken} spots taken. Clear them before removing this date.</p>` : ''}
+  </div>`;
+}
+
 async function openForm(type, id) {
   const admin = state.admin;
   const subjectOptions = admin.subjects.filter(x => !x.archived).map(x => [x.id, x.name]);
@@ -206,8 +215,11 @@ async function openForm(type, id) {
   } else if (type === 'assignment') {
     item = admin.assignments.find(x => x.id === Number(id)) || {};
     title = id ? 'Edit assignment' : 'Add assignment';
-    const extraDays = id ? (await api(`/api/admin/assignments/${id}/days`)).days : [];
+    const days = id ? (await api(`/api/admin/assignments/${id}/days`)).days : [];
+    const extraDays = days.filter(day => day.is_additional);
+    const scheduledDays = days.filter(day => !day.is_additional);
     fields = selectField('subject_id', 'Subject', subjectOptions, item.subject_id) + field('title', 'Assignment title', item.title, 'text', 'required maxlength="160"') + field('instructor', 'Instructor (optional)', item.instructor) + field('submission_due_at', 'Moodle submission due (optional)', item.submission_due_at?.replace(' ', 'T') || '', 'datetime-local') + field('defense_week_start', 'Defense week (choose any date in that week)', item.defense_week_start || '', 'date') + '<p class="muted">Leave blank to use the submission deadline week.</p>' + (id ? `<div class="extra-days-heading"><div><strong>Additional defense days</strong><p class="muted">Add any date. Set the time and room for its queue.</p></div><button class="button secondary tiny" type="button" data-action="add-defense-day">＋ Add date</button></div><div id="extra-days">${extraDays.map(extraDayRow).join('')}</div>` : '') + `<div class="field"><label for="f-notes">Notes (optional)</label><textarea name="notes" id="f-notes">${escape(item.notes || '')}</textarea></div>` + (id ? checkField('archived', 'Archive this assignment', item.archived) : '');
+    if (id) fields = fields.replace('<div class="extra-days-heading">', `<div class="extra-days-heading"><div><strong>Scheduled defense days</strong><p class="muted">Remove a date for a holiday or cancelled class, then save changes. Other assignments keep their dates.</p></div></div><div id="scheduled-days">${scheduledDays.map(scheduledDayRow).join('') || '<p class="muted">No scheduled dates.</p>'}</div><div class="extra-days-heading">`);
   } else if (type === 'session') {
     item = admin.sessions.find(x => x.id === Number(id)) || {};
     if (!id || !item.id) return;
@@ -278,6 +290,11 @@ async function handleClick(event) {
       form.querySelector('#extra-days .extra-day:last-child input[type="date"]').focus();
     }
     else if (action === 'remove-defense-day') target.closest('[data-extra-day]').remove();
+    else if (action === 'remove-scheduled-day') {
+      const row = target.closest('[data-scheduled-day]');
+      row.dataset.removed = 'true';
+      row.hidden = true;
+    }
     else if (action === 'claim') {
       target.disabled = true;
       state.data = await api(`/api/sessions/${state.id}/claim`, { method: 'POST', body: JSON.stringify({ position: Number(target.dataset.position) }) });
@@ -315,6 +332,7 @@ async function handleSubmit(event) {
     if (['subject','schedule','assignment','session'].includes(type)) {
       for (const key of ['archived','active']) if (type === 'subject' && key === 'archived' && id || type === 'schedule' && key === 'active' && id || type === 'assignment' && key === 'archived' && id) data[key] = form.elements[key]?.checked || false;
       if (data.submission_due_at) data.submission_due_at = data.submission_due_at.replace('T', ' ');
+      if (type === 'assignment' && id) data.removed_scheduled_days = [...form.querySelectorAll('[data-scheduled-day][data-removed="true"]')].map(row => Number(row.dataset.id));
       if (type === 'assignment' && id) data.additional_days = [...form.querySelectorAll('[data-extra-day]')].map(row => ({
         ...(row.dataset.id ? { id: Number(row.dataset.id) } : {}),
         ...Object.fromEntries([...row.querySelectorAll('[data-extra-field]')].map(input => [input.dataset.extraField, input.value]))

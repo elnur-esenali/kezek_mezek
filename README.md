@@ -15,6 +15,8 @@ The weekly starter schedule comes from the supplied image. Monday Operating Syst
 
 The initial Design and Analysis of Algorithms **Assignment 2** has a Moodle submission deadline of October 7, 2026 at 23:59. Its defense queues are initially **October 5 and October 6**. New Lighthouse assignments choose the week of their submission deadline by default; an admin can change the defense week or edit the assignment title. In Admin → Assignments → Edit, an admin can add extra dates with their time and room, even outside the defense week. Adding a practical class creates the corresponding queue for assignments in that subject.
 
+In **Admin → Assignments → Edit → Scheduled defense days**, admins can remove automatically generated dates for holidays or cancelled classes and save the changes. Cancellations apply only to that assignment and persist when it is reopened or its timetable queues are regenerated. Clear booked spots before removing a date. Additional defense days can still be added as replacements. Apply database migration `0009_excluded_defense_days.sql` before deploying this feature.
+
 ## Local preview
 
 Requires Node.js 20+.
