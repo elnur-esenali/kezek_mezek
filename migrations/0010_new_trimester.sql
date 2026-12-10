@@ -62,7 +62,8 @@ FROM slots JOIN subjects s ON s.name = slots.name COLLATE NOCASE WHERE 1
 ON CONFLICT(subject_id, weekday, start_time, kind)
 DO UPDATE SET end_time = excluded.end_time, room = excluded.room, active = 1;
 
--- Preserve booked places and align their future queue time/room with the new practical.
+-- Align future timetable queues with the new practical, including older queues whose rule ID is null.
+-- Updating a queue keeps its ID and every booked place.
 UPDATE defense_sessions AS ds SET
   start_time = (SELECT r.start_time FROM schedule_rules r JOIN assignments a ON a.subject_id = r.subject_id
     WHERE a.id = ds.assignment_id AND r.active = 1 AND r.kind = 'practical'
@@ -76,15 +77,18 @@ UPDATE defense_sessions AS ds SET
   schedule_rule_id = (SELECT r.id FROM schedule_rules r JOIN assignments a ON a.subject_id = r.subject_id
     WHERE a.id = ds.assignment_id AND r.active = 1 AND r.kind = 'practical'
       AND r.weekday = CAST(strftime('%w', ds.session_date) AS INTEGER) LIMIT 1)
-WHERE ds.session_date >= '2026-12-07' AND ds.schedule_rule_id IS NOT NULL
-  AND EXISTS (SELECT 1 FROM queue_entries q WHERE q.session_id = ds.id)
+WHERE ds.session_date >= '2026-12-07' AND ds.is_additional = 0
   AND EXISTS (SELECT 1 FROM schedule_rules r JOIN assignments a ON a.subject_id = r.subject_id
     WHERE a.id = ds.assignment_id AND r.active = 1 AND r.kind = 'practical'
       AND r.weekday = CAST(strftime('%w', ds.session_date) AS INTEGER));
 
 DELETE FROM defense_sessions WHERE session_date >= '2026-12-07'
-  AND schedule_rule_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM queue_entries q WHERE q.session_id = defense_sessions.id);
+  AND is_additional = 0
+  AND NOT EXISTS (SELECT 1 FROM queue_entries q WHERE q.session_id = defense_sessions.id)
+  AND NOT EXISTS (SELECT 1 FROM schedule_rules r JOIN assignments a ON a.subject_id = r.subject_id
+    WHERE a.id = defense_sessions.assignment_id AND r.active = 1 AND r.kind = 'practical'
+      AND r.weekday = CAST(strftime('%w', defense_sessions.session_date) AS INTEGER)
+      AND r.start_time = defense_sessions.start_time);
 
 -- This app now stores only defense weeks and queues.
 ALTER TABLE assignments DROP COLUMN submission_due_at;
