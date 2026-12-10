@@ -1,26 +1,42 @@
 export const TIME_ZONE = 'Asia/Qyzylorda';
 
 export const starterSubjects = [
-  { name: 'Operating Systems', color: '#4F82D9' },
-  { name: 'Design and Analysis of Algorithms', color: '#6867DD' },
-  { name: 'Web Technologies I (Frontend)', color: '#A670D7' },
-  { name: 'Introduction to Finance', color: '#D29650' },
-  { name: 'Kazakh (Russian) Language I (Advanced)', color: '#D57891' }
+  { name: 'WEB Technologies 2 (Back End)', color: '#A670D7' },
+  { name: 'Computer Organisation and Architecture', color: '#4F82D9' },
+  { name: 'Computational Mathematics', color: '#6867DD' },
+  { name: 'Advanced programming 1', color: '#D29650' },
+  { name: 'Kazakh (Russian) Language 2 (C1)', color: '#D57891' },
+  { name: 'Blockchain Technologies 1', color: '#54A89E' }
 ];
 
-// JS weekday: Sunday 0, Monday 1, ... Saturday 6. Only practical classes are seeded.
+// JS weekday: Sunday 0, Monday 1, ... Saturday 6. Adjacent periods of one practical are one defense session.
 export const starterRules = [
-  ['Operating Systems', 1, '11:00', '13:00', 'IEC-308'],
-  ['Operating Systems', 2, '17:00', '17:50', 'C.1.2141K'],
-  ['Design and Analysis of Algorithms', 1, '14:00', '15:50', 'C.1.2124'],
-  ['Design and Analysis of Algorithms', 2, '16:00', '16:50', 'C.1.223K'],
-  ['Web Technologies I (Frontend)', 1, '16:00', '17:50', 'C.1.245K'],
-  ['Web Technologies I (Frontend)', 3, '19:00', '19:50', 'C.1.3264L'],
-  ['Introduction to Finance', 2, '18:00', '19:50', 'C.1.223P'],
-  ['Introduction to Finance', 3, '17:00', '17:50', 'C.1.2226P'],
-  ['Introduction to Finance', 4, '14:00', '15:50', 'C.1.3234L'],
-  ['Kazakh (Russian) Language I (Advanced)', 4, '16:00', '17:50', 'C.1.256P']
+  ['WEB Technologies 2 (Back End)', 1, '12:00', '13:55', 'C1.1.222'],
+  ['Computer Organisation and Architecture', 2, '13:05', '13:55', 'C1.3.327 Computer Service Lab'],
+  ['Computational Mathematics', 2, '16:00', '16:50', 'C1.2.249L'],
+  ['Advanced programming 1', 3, '11:00', '12:50', 'C1.1.232K'],
+  ['Computational Mathematics', 3, '14:00', '15:50', 'C1.1.347P'],
+  ['WEB Technologies 2 (Back End)', 4, '12:00', '12:50', 'C1.1.239K (1C)'],
+  ['Computer Organisation and Architecture', 4, '14:00', '15:50', 'C1.3.328 lab'],
+  ['Kazakh (Russian) Language 2 (C1)', 4, '16:00', '17:50', 'C1.1.256P'],
+  ['Advanced programming 1', 5, '12:00', '12:50', 'C1.1.353K'],
+  ['Blockchain Technologies 1', 5, '17:00', '17:50', 'C1.1.244K'],
+  ['Kazakh (Russian) Language 2 (C1)', 6, '11:00', '13:55', 'Online'],
+  ['Blockchain Technologies 1', 6, '18:00', '19:50', 'C1.1.227P']
 ];
+
+const subjectAliases = new Map([
+  ['web technologies 2', 'WEB Technologies 2 (Back End)'],
+  ['computer organization and arch', 'Computer Organisation and Architecture'],
+  ['computer organisation and arch', 'Computer Organisation and Architecture'],
+  ['computational math', 'Computational Mathematics'],
+  ['kazakh (russian) language ii', 'Kazakh (Russian) Language 2 (C1)'],
+  ['kazakh (russian) language 2', 'Kazakh (Russian) Language 2 (C1)']
+]);
+
+export function canonicalSubjectName(name) {
+  return subjectAliases.get(String(name).trim().toLowerCase()) || String(name).trim();
+}
 
 export function localToday(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {

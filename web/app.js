@@ -49,7 +49,7 @@ async function loadView() {
 async function navigate(view, id = null, push = true) {
   if (push && (state.view !== view || state.id !== id)) state.stack.push({ view: state.view, id: state.id });
   state.view = view; state.id = id; if (view === 'assignment') state.showAllDates = false;
-  app.innerHTML = '<div class="loading"><div class="brand-mark">K<span>●</span></div><p>Loading…</p></div>';
+  app.innerHTML = '<div class="loading"><div class="brand">kezek mezek</div><p>Loading…</p></div>';
   try { await loadView(); render(); window.scrollTo(0, 0); }
   catch (error) { feedback(error.message); state.view = 'home'; state.id = null; render(); }
 }
@@ -67,8 +67,8 @@ function shell(content) {
   const active = state.view === 'home' || state.view === 'subject' || state.view === 'assignment' || state.view === 'session' ? 'home' : state.view;
   const navButton = (id, icon, label) => `<button data-action="nav" data-view="${id}" class="${active === id ? 'active' : ''}">${icons[icon]}<span>${label}</span></button>`;
   telegram?.BackButton?.[state.stack.length || state.modal ? 'show' : 'hide']();
-  return `<nav class="bottom-nav" aria-label="Main navigation">${navButton('home', 'home', 'Home')}${navButton('schedule', 'calendar', 'Schedule')}${user.is_admin ? navButton('admin', 'admin', 'Admin') : ''}${navButton('profile', 'user', 'Profile')}</nav>
-    <div class="shell"><header class="topbar"><div class="brand"><span class="brand-mark">K<span>●</span></span><span>kezek mezek</span></div><div class="top-right"><span class="avatar" title="${escape(user.display_name)}">${escape(initials(user.display_name))}</span></div></header>${content}<p class="footer-note">Made for calmer defense days · Times in Qyzylorda</p></div>${state.modal || ''}`;
+  return `<nav class="bottom-nav" aria-label="Main navigation">${navButton('home', 'home', 'Home')}${user.is_admin ? navButton('admin', 'admin', 'Admin') : ''}${navButton('profile', 'user', 'Profile')}</nav>
+    <div class="shell"><header class="topbar"><div class="brand">kezek mezek</div><div class="top-right"><span class="avatar" title="${escape(user.display_name)}">${escape(initials(user.display_name))}</span></div></header>${content}</div>${state.modal || ''}`;
 }
 
 function cardSubject(subject) {
@@ -77,25 +77,17 @@ function cardSubject(subject) {
 }
 
 function homeView() {
-  const user = state.boot.user;
   const upcoming = state.boot.schedule.filter(rule => rule.kind === 'practical').slice(0, 7);
-  return `<section class="hero"><div><div class="eyebrow" style="color:#a8e8c9">WELCOME BACK, ${escape(user.display_name.split(' ')[0].toUpperCase())}</div><h1>Know your place.<br>Own your turn.</h1><p>Assignment defenses without searching through chat. Pick a subject, choose a class day, and take a free spot.</p></div><div class="hero-art"><div class="ticket"><i></i><i></i><i></i><strong>#04</strong></div></div></section>
-    <div class="section-heading"><div><h2>Your subjects</h2><p>Choose a course to see its assignments</p></div><span class="tag green">${state.boot.subjects.length} courses</span></div>
+  return `<div class="section-heading"><div><h2>Your subjects</h2><p>Choose a course to see its assignments</p></div><span class="tag green">${state.boot.subjects.length} courses</span></div>
     <div class="subject-grid">${state.boot.subjects.map(cardSubject).join('') || '<div class="empty">No subjects yet.</div>'}</div>
-    <div class="section-heading"><div><h2>Practical classes</h2><p>Queues follow these class days</p></div><button class="text-link" data-action="nav" data-view="schedule">Full schedule →</button></div>
+    <div class="section-heading"><div><h2>Practical classes</h2><p>Queues follow these class days</p></div></div>
     <div class="schedule-strip">${upcoming.map(rule => `<div class="schedule-pill"><b>${escape(rule.subject_name)}</b><span>${weekdays[rule.weekday]} · ${rule.start_time}–${rule.end_time}</span></div>`).join('')}</div>`;
-}
-
-function scheduleView() {
-  const groups = [1, 2, 3, 4, 5, 6, 0].map(day => ({ day, rules: state.boot.schedule.filter(rule => rule.weekday === day && rule.kind === 'practical') }));
-  return `<div class="page-head"><div class="eyebrow">SE-2514 · PRACTICAL CLASSES</div><h1>Weekly schedule</h1><p>Defense queues follow these practical classes.</p></div>
-    ${groups.map(group => `<div class="date-title"><span>${weekdays[group.day]}</span><span>${group.rules.length} class${group.rules.length === 1 ? '' : 'es'}</span></div><div class="stack">${group.rules.map(rule => `<div class="list-card"><div class="session-card"><span class="subject-icon" style="background:${styleColor(rule.subject_color)};margin:0">${escape(initials(rule.subject_name))}</span><div><h3>${escape(rule.subject_name)}</h3><p>${rule.start_time}–${rule.end_time}${rule.room ? ' · ' + escape(rule.room) : ''}</p></div></div><span class="tag">Practical</span></div>`).join('') || '<div class="empty"><p>No practical class</p></div>'}</div>`).join('')}`;
 }
 
 function subjectView() {
   const { subject, assignments } = state.data;
   return `<div class="breadcrumb"><button data-action="nav" data-view="home">Home</button><span>›</span><span>${escape(subject.name)}</span></div><div class="page-head"><div class="eyebrow">SUBJECT</div><h1>${escape(subject.name)}</h1><p>${assignments.length} assignment${assignments.length === 1 ? '' : 's'} available</p></div>
-    <div class="stack">${assignments.map(item => `<button class="list-card" data-action="assignment" data-id="${item.id}"><div><h3>${escape(item.title)}</h3><p>${item.submission_due_at ? `Submission due ${escape(prettyDate(item.submission_due_at))} · ` : ''}${item.session_count} defense dates</p></div><span class="chevron">›</span></button>`).join('') || '<div class="empty"><strong>No assignments yet</strong><p>New Lighthouse notices and admin additions will appear here.</p></div>'}</div>`;
+    <div class="stack">${assignments.map(item => `<button class="list-card" data-action="assignment" data-id="${item.id}"><div><h3>${escape(item.title)}</h3><p>${item.session_count} defense dates</p></div><span class="chevron">›</span></button>`).join('') || '<div class="empty"><strong>No assignments yet</strong><p>New Lighthouse notices and admin additions will appear here.</p></div>'}</div>`;
 }
 
 function assignmentView() {
@@ -110,7 +102,7 @@ function assignmentView() {
   const visibleGroups = state.showAllDates ? dateGroups : dateGroups.slice(0, 4);
   return `<div class="breadcrumb"><button data-action="nav" data-view="home">Home</button><span>›</span><button data-action="subject" data-id="${assignment.subject_id}">${escape(assignment.subject_name)}</button><span>›</span><span>${escape(assignment.title)}</span></div>
     <div class="page-head"><div class="eyebrow">ASSIGNMENT</div><h1>${escape(assignment.title)}</h1><p>${escape(assignment.subject_name)}</p></div>
-    <div class="detail-banner"><b>📥 Submission due</b><p>${assignment.submission_due_at ? escape(prettyDate(assignment.submission_due_at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + ' at ' + escape(assignment.submission_due_at.slice(11)) : 'Not specified'}</p><span class="muted">This is the Moodle submission deadline, not your defense date.</span>${assignment.notes ? `<p>${escape(assignment.notes)}</p>` : ''}</div>
+    ${assignment.notes ? `<div class="detail-banner"><p>${escape(assignment.notes)}</p></div>` : ''}
     <div class="section-heading"><div><h2>Choose a defense day</h2><p>${dateGroups.length ? `Available dates: ${escape(dateGroups.map(([date]) => prettyDate(date, { month: 'short', day: 'numeric' })).join(' · '))}. ` : ''}One spot per assignment.</p></div></div>
     ${myBooking ? `<div class="notice" style="background:#e7f8ef;color:#357556">Your spot: #${myBooking.position} on ${escape(prettyDate(myBooking.session_date))}. Leave it before choosing another day.</div>` : ''}
     ${visibleGroups.map(([date, items]) => `<div class="date-title"><span>${escape(prettyDate(date, { weekday: 'long', month: 'long', day: 'numeric' }))}</span><span>${items.length} session${items.length === 1 ? '' : 's'}</span></div><div class="stack">${items.map(session => `<button class="list-card" data-action="session" data-id="${session.id}"><div class="session-card"><span class="date-tile">${dayNumber(date)}</span><div><strong>${session.start_time}–${session.end_time}</strong><small>${session.room ? escape(session.room) + ' · ' : ''}${session.taken}/${session.capacity} spots taken</small></div></div>${myBooking?.session_id === session.id ? '<span class="tag green">Your day</span>' : '<span class="chevron">›</span>'}</button>`).join('')}</div>`).join('') || '<div class="empty"><strong>No defense days yet</strong><p>An admin can add a practical class for this subject.</p></div>'}
@@ -143,7 +135,7 @@ function profileView() {
 function adminView() {
   const data = state.admin;
   const tabs = ['overview', 'subjects', 'schedule', 'assignments', 'queues', 'students', 'lighthouse'];
-  const toolbar = `<div class="admin-tabs">${tabs.map(tab => `<button data-action="admin-tab" data-tab="${tab}" class="${state.tab === tab ? 'active' : ''}">${tab === 'queues' ? 'Queues' : tab.charAt(0).toUpperCase() + tab.slice(1)}</button>`).join('')}</div>`;
+  const toolbar = `<div class="admin-tabs">${tabs.map(tab => `<button data-action="admin-tab" data-tab="${tab}" class="${state.tab === tab ? 'active' : ''}">${tab === 'queues' ? 'Queues' : tab === 'schedule' ? 'Practicals' : tab.charAt(0).toUpperCase() + tab.slice(1)}</button>`).join('')}</div>`;
   let content = '';
   if (state.tab === 'overview') content = `<div class="admin-stats"><div class="stat"><strong>${data.subjects.filter(x => !x.archived).length}</strong><span>Subjects</span></div><div class="stat"><strong>${data.assignments.filter(x => !x.archived).length}</strong><span>Assignments</span></div><div class="stat"><strong>${data.students.length}</strong><span>Students</span></div></div><div class="section-heading"><h2>Quick actions</h2></div><div class="stack"><button class="list-card" data-action="open-form" data-type="assignment"><div><h3>＋ Add an assignment</h3><p>For midterms, finals, electives, and missing notices</p></div><span class="chevron">›</span></button><button class="list-card" data-action="open-form" data-type="schedule"><div><h3>＋ Add a practical class</h3><p>Its defense queue appears for the assignment week</p></div><span class="chevron">›</span></button><button class="list-card" data-action="open-form" data-type="subject"><div><h3>＋ Add a subject</h3><p>Make an elective available to your group</p></div><span class="chevron">›</span></button></div>`;
   if (state.tab === 'subjects') content = `<div class="section-heading"><h2>Subjects</h2><button class="button tiny" data-action="open-form" data-type="subject">＋ Add</button></div><div class="admin-list">${data.subjects.map(item => adminRow(item.name, `${item.archived ? 'Archived' : 'Visible'} · ${item.color}`, 'subject', item.id)).join('')}</div>`;
@@ -160,7 +152,7 @@ function adminRow(name, detail, type, id) {
 }
 
 function onboarding() {
-  return `<div class="onboard-wrap"><div class="onboard-card"><div class="brand-mark">K<span>●</span></div><div class="eyebrow">WELCOME TO KEZEK MEZEK</div><h1>What should we call you?</h1><p>This name will appear beside your place in the defense queue. We will remember it for your Telegram account.</p><form id="name-form"><div class="field"><label for="display-name">Your name</label><input id="display-name" name="display_name" autocomplete="name" maxlength="60" placeholder="e.g. Elnur" required autofocus></div><button class="button" type="submit">Continue →</button></form></div></div>`;
+  return `<div class="onboard-wrap"><div class="onboard-card"><div class="brand">kezek mezek</div><div class="eyebrow">WELCOME TO KEZEK MEZEK</div><h1>What should we call you?</h1><p>This name will appear beside your place in the defense queue. We will remember it for your Telegram account.</p><form id="name-form"><div class="field"><label for="display-name">Your name</label><input id="display-name" name="display_name" autocomplete="name" maxlength="60" placeholder="e.g. Elnur" required autofocus></div><button class="button" type="submit">Continue →</button></form></div></div>`;
 }
 
 function modal(title, fields, formType, itemId = '') {
@@ -218,7 +210,7 @@ async function openForm(type, id) {
     const days = id ? (await api(`/api/admin/assignments/${id}/days`)).days : [];
     const extraDays = days.filter(day => day.is_additional);
     const scheduledDays = days.filter(day => !day.is_additional);
-    fields = selectField('subject_id', 'Subject', subjectOptions, item.subject_id) + field('title', 'Assignment title', item.title, 'text', 'required maxlength="160"') + field('instructor', 'Instructor (optional)', item.instructor) + field('submission_due_at', 'Moodle submission due (optional)', item.submission_due_at?.replace(' ', 'T') || '', 'datetime-local') + field('defense_week_start', 'Defense week (choose any date in that week)', item.defense_week_start || '', 'date') + '<p class="muted">Leave blank to use the submission deadline week.</p>' + (id ? `<div class="extra-days-heading"><div><strong>Additional defense days</strong><p class="muted">Add any date. Set the time and room for its queue.</p></div><button class="button secondary tiny" type="button" data-action="add-defense-day">＋ Add date</button></div><div id="extra-days">${extraDays.map(extraDayRow).join('')}</div>` : '') + `<div class="field"><label for="f-notes">Notes (optional)</label><textarea name="notes" id="f-notes">${escape(item.notes || '')}</textarea></div>` + (id ? checkField('archived', 'Archive this assignment', item.archived) : '');
+    fields = selectField('subject_id', 'Subject', subjectOptions, item.subject_id) + field('title', 'Assignment title', item.title, 'text', 'required maxlength="160"') + field('instructor', 'Instructor (optional)', item.instructor) + field('defense_week_start', 'Defense week (choose any date in that week)', item.defense_week_start || state.boot.today, 'date', 'required') + (id ? `<div class="extra-days-heading"><div><strong>Additional defense days</strong><p class="muted">Add any date. Set the time and room for its queue.</p></div><button class="button secondary tiny" type="button" data-action="add-defense-day">＋ Add date</button></div><div id="extra-days">${extraDays.map(extraDayRow).join('')}</div>` : '') + `<div class="field"><label for="f-notes">Notes (optional)</label><textarea name="notes" id="f-notes">${escape(item.notes || '')}</textarea></div>` + (id ? checkField('archived', 'Archive this assignment', item.archived) : '');
     if (id) fields = fields.replace('<div class="extra-days-heading">', `<div class="extra-days-heading"><div><strong>Scheduled defense days</strong><p class="muted">Remove a date for a holiday or cancelled class, then save changes. Other assignments keep their dates.</p></div></div><div id="scheduled-days">${scheduledDays.map(scheduledDayRow).join('') || '<p class="muted">No scheduled dates.</p>'}</div><div class="extra-days-heading">`);
   } else if (type === 'session') {
     item = admin.sessions.find(x => x.id === Number(id)) || {};
@@ -232,7 +224,7 @@ async function openForm(type, id) {
 function render() {
   if (!state.boot) return;
   if (!state.boot.user.display_name) { app.innerHTML = onboarding(); return; }
-  const views = { home: homeView, schedule: scheduleView, subject: subjectView, assignment: assignmentView, session: sessionView, admin: adminView, profile: profileView };
+  const views = { home: homeView, subject: subjectView, assignment: assignmentView, session: sessionView, admin: adminView, profile: profileView };
   app.innerHTML = shell((views[state.view] || homeView)());
 }
 
@@ -331,7 +323,6 @@ async function handleSubmit(event) {
     const type = form.dataset.type, id = form.dataset.id;
     if (['subject','schedule','assignment','session'].includes(type)) {
       for (const key of ['archived','active']) if (type === 'subject' && key === 'archived' && id || type === 'schedule' && key === 'active' && id || type === 'assignment' && key === 'archived' && id) data[key] = form.elements[key]?.checked || false;
-      if (data.submission_due_at) data.submission_due_at = data.submission_due_at.replace('T', ' ');
       if (type === 'assignment' && id) data.removed_scheduled_days = [...form.querySelectorAll('[data-scheduled-day][data-removed="true"]')].map(row => Number(row.dataset.id));
       if (type === 'assignment' && id) data.additional_days = [...form.querySelectorAll('[data-extra-day]')].map(row => ({
         ...(row.dataset.id ? { id: Number(row.dataset.id) } : {}),
@@ -361,7 +352,7 @@ async function init() {
     const meta = await api('/api/meta');
     state.demo = !telegram?.initData && meta.demo && ['localhost', '127.0.0.1'].includes(location.hostname);
     if (!telegram?.initData && !state.demo) {
-      app.innerHTML = '<div class="onboard-wrap"><div class="onboard-card"><div class="brand-mark">K<span>●</span></div><h1>Open in Telegram</h1><p>Open the bot, then tap Open App to join a queue.</p><a class="button" href="https://t.me/kezek_mezek_bot">Open @kezek_mezek_bot</a></div></div>';
+      app.innerHTML = '<div class="onboard-wrap"><div class="onboard-card"><div class="brand">kezek mezek</div><h1>Open in Telegram</h1><p>Open the bot, then tap Open App to join a queue.</p><a class="button" href="https://t.me/kezek_mezek_bot">Open @kezek_mezek_bot</a></div></div>';
       return;
     }
     await refreshBootstrap(); render();

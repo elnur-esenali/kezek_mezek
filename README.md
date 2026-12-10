@@ -9,13 +9,13 @@ Telegram Mini App for assignment defense queues. The first release is for SE-251
 - Allows one place **per assignment** across all its defense dates. To switch dates, a student releases their current place first.
 - Students can take, move, or release a place at any time. Queue dates come from the subject's practical class timetable; there is no Open/Closed control. Database constraints prevent two students taking one number.
 - Lets admins add and edit subjects, weekly practical classes, assignments, queue capacity, positions, and additional admins. Admins can permanently delete an assignment after reviewing how many queues and booked spots it contains.
-- Imports Lighthouse `New Assignment Posted!` business messages after the admin approves the source once. Its due date is shown as **Moodle submission due**, separate from defense dates. Other Lighthouse messages, including feedback, are ignored.
+- Imports Lighthouse `New Assignment Posted!` business messages after the admin approves the source once. Imported assignments use the current defense week. Other Lighthouse messages, including feedback, are ignored.
 
-The weekly starter schedule comes from the supplied image. Monday Operating Systems is corrected to **11:00–13:00**. Saturday's Algorithms lecture is excluded. Admins can add electives and additional practical classes.
+The weekly starter schedule is the new trimester's 12 photographed practical blocks across six subjects. Adjacent periods of the same practical class form one defense queue. Lectures, including Friday's WEB Technologies 2 lecture, are excluded. Admins can add electives and additional practical classes.
 
-The initial Design and Analysis of Algorithms **Assignment 2** has a Moodle submission deadline of October 7, 2026 at 23:59. Its defense queues are initially **October 5 and October 6**. New Lighthouse assignments choose the week of their submission deadline by default; an admin can change the defense week or edit the assignment title. In Admin → Assignments → Edit, an admin can add extra dates with their time and room, even outside the defense week. Adding a practical class creates the corresponding queue for assignments in that subject.
+New assignments choose the current week by default; an admin can change the defense week or edit the assignment title. The app creates queues on that week's practical dates with their times and rooms. In Admin → Assignments → Edit, an admin can add extra dates with their time and room, even outside the defense week. Adding a practical class creates the corresponding queue for assignments in that subject.
 
-In **Admin → Assignments → Edit → Scheduled defense days**, admins can remove automatically generated dates for holidays or cancelled classes and save the changes. Cancellations apply only to that assignment and persist when it is reopened or its timetable queues are regenerated. Clear booked spots before removing a date. Additional defense days can still be added as replacements. Apply database migration `0009_excluded_defense_days.sql` before deploying this feature.
+In **Admin → Assignments → Edit → Scheduled defense days**, admins can remove automatically generated dates for holidays or cancelled classes and save the changes. Cancellations apply only to that assignment and persist when it is reopened or its timetable queues are regenerated. Clear booked spots before removing a date. Additional defense days can still be added as replacements. Apply database migrations through `0010_new_trimester.sql` before deploying.
 
 ## Local preview
 

@@ -1,6 +1,6 @@
 import { getIdentity } from './auth.js';
 import { parseLighthouseAssignment } from './lighthouse.js';
-import { datesForRule, localToday, starterRules, starterSubjects, weekStartFor } from './schedule.js';
+import { canonicalSubjectName, datesForRule, localToday, starterRules, starterSubjects, weekStartFor } from './schedule.js';
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -36,12 +36,6 @@ const timeValue = value => {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value || '')) throw new HttpError(400, 'Invalid time.');
   return value;
 };
-const dueValue = value => {
-  if (!value) return null;
-  if (!/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new HttpError(400, 'Invalid submission due date.');
-  return value;
-};
-
 function additionalDaysValue(value) {
   if (!Array.isArray(value) || value.length > 20) throw new HttpError(400, 'Add at most 20 extra defense days.');
   const seen = new Set();
@@ -136,7 +130,7 @@ async function assignmentDetail(db, id, userId) {
 }
 
 async function sessionDetail(db, id, userId) {
-  const session = await db.prepare(`SELECT ds.*, a.title AS assignment_title, a.submission_due_at,
+  const session = await db.prepare(`SELECT ds.*, a.title AS assignment_title,
       s.name AS subject_name, s.color AS subject_color
     FROM defense_sessions ds JOIN assignments a ON a.id = ds.assignment_id
     JOIN subjects s ON s.id = a.subject_id WHERE ds.id = ?`).bind(id).first();
@@ -169,21 +163,22 @@ async function claimPosition(db, sessionId, userId, position) {
 }
 
 async function importAssignment(db, parsed) {
-  const existingSubject = await db.prepare('SELECT id FROM subjects WHERE name = ? COLLATE NOCASE').bind(parsed.subject).first();
+  const subjectName = canonicalSubjectName(parsed.subject);
+  const existingSubject = await db.prepare('SELECT id FROM subjects WHERE name = ? COLLATE NOCASE').bind(subjectName).first();
   let subjectId = existingSubject?.id;
   if (!subjectId) {
-    const created = await db.prepare('INSERT INTO subjects (name) VALUES (?)').bind(parsed.subject).run();
+    const created = await db.prepare('INSERT INTO subjects (name) VALUES (?)').bind(subjectName).run();
     subjectId = created.meta.last_row_id;
   }
+  const defenseWeek = weekStartFor(localToday());
   const found = await db.prepare(`SELECT id FROM assignments WHERE subject_id = ? AND title = ? COLLATE NOCASE
-    AND COALESCE(submission_due_at, '') = COALESCE(?, '') LIMIT 1`)
-    .bind(subjectId, parsed.title, parsed.submissionDueAt).first();
+    AND defense_week_start = ? AND source = 'lighthouse' LIMIT 1`)
+    .bind(subjectId, parsed.title, defenseWeek).first();
   if (found) return found.id;
-  const defenseWeek = weekStartFor(parsed.submissionDueAt || localToday());
   const created = await db.prepare(`INSERT INTO assignments
-    (subject_id, title, instructor, submission_due_at, defense_week_start, source)
-    VALUES (?, ?, ?, ?, ?, 'lighthouse')`)
-    .bind(subjectId, parsed.title, parsed.instructor, parsed.submissionDueAt, defenseWeek).run();
+    (subject_id, title, instructor, defense_week_start, source)
+    VALUES (?, ?, ?, ?, 'lighthouse')`)
+    .bind(subjectId, parsed.title, parsed.instructor, defenseWeek).run();
   await ensureSessions(db, created.meta.last_row_id, subjectId, defenseWeek);
   return created.meta.last_row_id;
 }
@@ -407,11 +402,10 @@ async function adminApi(request, db, path) {
   if (path === '/api/admin/assignments' && method === 'POST') {
     const data = await bodyOf(request);
     const subjectId = int(data.subject_id, 'subject');
-    const submissionDue = dueValue(data.submission_due_at);
-    const defenseWeek = weekStartFor(data.defense_week_start ? dateValue(data.defense_week_start) : submissionDue || localToday());
-    const result = await db.prepare(`INSERT INTO assignments (subject_id, title, instructor, submission_due_at, defense_week_start, notes)
-      VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(subjectId, required(data.title, 'Assignment', 160), optional(data.instructor, 100), submissionDue, defenseWeek, optional(data.notes, 1000)).run();
+    const defenseWeek = weekStartFor(data.defense_week_start ? dateValue(data.defense_week_start) : localToday());
+    const result = await db.prepare(`INSERT INTO assignments (subject_id, title, instructor, defense_week_start, notes)
+      VALUES (?, ?, ?, ?, ?)`)
+      .bind(subjectId, required(data.title, 'Assignment', 160), optional(data.instructor, 100), defenseWeek, optional(data.notes, 1000)).run();
     await ensureSessions(db, result.meta.last_row_id, subjectId, defenseWeek);
     return reply({ id: result.meta.last_row_id }, 201);
   }
@@ -448,7 +442,7 @@ async function adminApi(request, db, path) {
     const assignmentId = Number(assignmentEdit[1]);
     const prior = await db.prepare('SELECT subject_id, defense_week_start FROM assignments WHERE id = ?').bind(assignmentId).first();
     if (!prior) throw new HttpError(404, 'Assignment not found.');
-    const defenseWeek = weekStartFor(data.defense_week_start ? dateValue(data.defense_week_start) : prior.defense_week_start || data.submission_due_at || localToday());
+    const defenseWeek = weekStartFor(data.defense_week_start ? dateValue(data.defense_week_start) : prior.defense_week_start || localToday());
     if (defenseWeek !== prior.defense_week_start) {
       const weekEnd = new Date(`${defenseWeek}T00:00:00Z`);
       weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
@@ -512,9 +506,9 @@ async function adminApi(request, db, path) {
           .bind(old.id, assignmentId));
       }
     }
-    await db.batch([db.prepare(`UPDATE assignments SET subject_id = ?, title = ?, instructor = ?, submission_due_at = ?,
+    await db.batch([db.prepare(`UPDATE assignments SET subject_id = ?, title = ?, instructor = ?,
       defense_week_start = ?, notes = ?, archived = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
-      .bind(subjectId, required(data.title, 'Assignment', 160), optional(data.instructor, 100), dueValue(data.submission_due_at), defenseWeek, optional(data.notes, 1000), bool(data.archived), assignmentId), ...dayStatements]);
+      .bind(subjectId, required(data.title, 'Assignment', 160), optional(data.instructor, 100), defenseWeek, optional(data.notes, 1000), bool(data.archived), assignmentId), ...dayStatements]);
     if (defenseWeek !== prior.defense_week_start || subjectId !== prior.subject_id) {
       await db.prepare(`DELETE FROM defense_sessions WHERE assignment_id = ? AND schedule_rule_id IS NOT NULL
         AND id NOT IN (SELECT session_id FROM queue_entries)`).bind(assignmentId).run();

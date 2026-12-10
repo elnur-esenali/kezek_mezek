@@ -18,19 +18,26 @@ test('Telegram identity is accepted only with a fresh valid signature', async ()
   assert.equal(await verifyTelegramInitData(raw, token, now + 86401), null);
 });
 
-test('Lighthouse submission deadline stays separate from defense dates', () => {
+test('Lighthouse notices provide assignment identity without a submission date', () => {
   const parsed = parseLighthouseAssignment(`📋 New Assignment Posted!\n\n📚 Subject: Design and Analysis of Algorithms\n📝 Assignment: Assignment 2 is due\n👨‍🏫 Instructor: Rakhymbayeva Zhaniya\n📅 Due Date: 2026-10-07 23:59`);
   assert.deepEqual(parsed, {
     subject: 'Design and Analysis of Algorithms', title: 'Assignment 2',
-    instructor: 'Rakhymbayeva Zhaniya', submissionDueAt: '2026-10-07 23:59'
+    instructor: 'Rakhymbayeva Zhaniya'
   });
   assert.equal(parseLighthouseAssignment('Feedback for Assignment 2'), null);
 });
 
-test('starter schedule excludes Saturday lecture and uses corrected Monday OS time', () => {
-  assert.ok(starterRules.some(([name, day, start, end]) => name === 'Operating Systems' && day === 1 && start === '11:00' && end === '13:00'));
-  assert.ok(!starterRules.some(([, day]) => day === 6));
-  assert.deepEqual(datesForRule({ weekday: 1 }, '2026-10-04', 10), ['2026-10-05', '2026-10-12']);
-  assert.equal(weekStartFor('2026-10-07 23:59'), '2026-10-05');
-  assert.deepEqual(datesForRule({ weekday: 1 }, '2026-10-05', 7), ['2026-10-05']);
+test('new trimester practicals use photographed days, times and rooms', () => {
+  assert.equal(starterRules.length, 12);
+  const web = starterRules.filter(([name]) => name === 'WEB Technologies 2 (Back End)');
+  assert.deepEqual(web, [
+    ['WEB Technologies 2 (Back End)', 1, '12:00', '13:55', 'C1.1.222'],
+    ['WEB Technologies 2 (Back End)', 4, '12:00', '12:50', 'C1.1.239K (1C)']
+  ]);
+  assert.ok(!web.some(([, day]) => day === 5), 'Friday Web class is a lecture');
+  assert.ok(starterRules.some(([name, day, start, end, room]) =>
+    name === 'Blockchain Technologies 1' && day === 6 && start === '18:00' && end === '19:50' && room === 'C1.1.227P'));
+  assert.equal(weekStartFor('2026-12-10'), '2026-12-07');
+  assert.deepEqual(datesForRule({ weekday: 1 }, '2026-12-07', 7), ['2026-12-07']);
+  assert.deepEqual(datesForRule({ weekday: 4 }, '2026-12-07', 7), ['2026-12-10']);
 });
