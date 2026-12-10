@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { verifyTelegramInitData } from '../src/auth.js';
 import { parseLighthouseAssignment } from '../src/lighthouse.js';
-import { datesForRule, starterRules, weekStartFor } from '../src/schedule.js';
+import { canonicalSubjectName, datesForRule, starterRules, weekStartFor } from '../src/schedule.js';
 
 test('Telegram identity is accepted only with a fresh valid signature', async () => {
   const token = 'test-token';
@@ -40,4 +40,5 @@ test('new trimester practicals use photographed days, times and rooms', () => {
   assert.equal(weekStartFor('2026-12-10'), '2026-12-07');
   assert.deepEqual(datesForRule({ weekday: 1 }, '2026-12-07', 7), ['2026-12-07']);
   assert.deepEqual(datesForRule({ weekday: 4 }, '2026-12-07', 7), ['2026-12-10']);
+  assert.equal(canonicalSubjectName('Computer organization and architecture'), 'Computer Organisation and Architecture');
 });

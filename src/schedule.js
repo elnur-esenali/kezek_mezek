@@ -28,6 +28,7 @@ export const starterRules = [
 const subjectAliases = new Map([
   ['web technologies 2', 'WEB Technologies 2 (Back End)'],
   ['computer organization and arch', 'Computer Organisation and Architecture'],
+  ['computer organization and architecture', 'Computer Organisation and Architecture'],
   ['computer organisation and arch', 'Computer Organisation and Architecture'],
   ['computational math', 'Computational Mathematics'],
   ['kazakh (russian) language ii', 'Kazakh (Russian) Language 2 (C1)'],
