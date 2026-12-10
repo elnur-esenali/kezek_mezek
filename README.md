@@ -15,7 +15,7 @@ The weekly starter schedule is the new trimester's 12 photographed practical blo
 
 New assignments choose the current week by default; an admin can change the defense week or edit the assignment title. The app creates queues on that week's practical dates with their times and rooms. In Admin → Assignments → Edit, an admin can add extra dates with their time and room, even outside the defense week. Adding a practical class creates the corresponding queue for assignments in that subject.
 
-In **Admin → Assignments → Edit → Scheduled defense days**, admins can remove automatically generated dates for holidays or cancelled classes and save the changes. Cancellations apply only to that assignment and persist when it is reopened or its timetable queues are regenerated. Clear booked spots before removing a date. Additional defense days can still be added as replacements. Apply database migrations through `0010_new_trimester.sql` before deploying.
+In **Admin → Assignments → Edit → Scheduled defense days**, admins can remove automatically generated dates for holidays or cancelled classes and save the changes. Cancellations apply only to that assignment and persist when it is reopened or its timetable queues are regenerated. Clear booked spots before removing a date. Additional defense days can still be added as replacements. Apply database migrations through `0011_link_existing_practical_queues.sql` before deploying.
 
 ## Local preview
 
